@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MediaType {
+  movie
+  tv
+}
+
+model User {
+  id         String   @id @default(cuid())
+  clerkId    String   @unique
+  username   String   @unique
+  name       String   @default("")
+  imageUrl   String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  likes        Like[]
+  watchlist    WatchlistItem[]
+  watched      Watched[]
+  comments     Comment[]
+  commentLikes CommentLike[]
+  lists        List[]
+
+  @@index([lastSeenAt])
+  @@index([createdAt])
+}
+
+// Small copy of the TMDB title so library pages and admin stats need no TMDB calls
+model Title {
+  id         String    @id @default(cuid())
+  tmdbId     Int
+  mediaType  MediaType
+  name       String
+  posterPath String?
+  year       Int?
+  runtime    Int?
+  genres     String[]
+
+  likes     Like[]
+  watchlist WatchlistItem[]
+  watched   Watched[]
+  comments  Comment[]
+  listItems ListItem[]
+
+  @@unique([tmdbId, mediaType])
+}
+
+model Like {
+  userId    String
+  titleId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, titleId])
+  @@index([createdAt])
+}
+
+model WatchlistItem {
+  userId    String
+  titleId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, titleId])
+}
+
+model Watched {
+  userId    String
+  titleId   String
+  rating    Int?
+  note      String?
+  watchedAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, titleId])
+  @@index([watchedAt])
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  userId    String
+  titleId   String
+  parentId  String?
+  body      String
+  spoiler   Boolean       @default(false)
+  hidden    Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     Title         @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  parent    Comment?      @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("Replies")
+  likes     CommentLike[]
+
+  @@index([titleId, createdAt])
+  @@index([createdAt])
+}
+
+model CommentLike {
+  userId    String
+  commentId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment   Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, commentId])
+}
+
+model List {
+  id          String     @id @default(cuid())
+  userId      String
+  name        String
+  description String     @default("")
+  isPublic    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       ListItem[]
+
+  @@index([userId])
+}
+
+model ListItem {
+  listId    String
+  titleId   String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  list      List     @relation(fields: [listId], references: [id], onDelete: Cascade)
+  title     Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@id([listId, titleId])
+}
